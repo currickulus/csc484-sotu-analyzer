@@ -128,5 +128,95 @@ class CommandLineTests(unittest.TestCase):
         self.assertIn("could not find", result.stdout)
 
 
+class ArchiveTests(unittest.TestCase):
+    """Tests for the scraper, the cache, year selection, and comparison.
+
+    These tests use saved sample pages, so they work without internet access.
+    """
+
+    PORTAL = '''
+      <a href="/wiki/George_Washington%27s_First_State_of_the_Union_Address">First</a>
+      <a href="https://en.wikisource.org/wiki/Barack_Obama%27s_Seventh_State_of_the_Union_Address">2015</a>
+      <a href="/wiki/Portal:State_of_the_Union_Speeches_by_United_States_Presidents">Portal</a>
+      <a href="/wiki/Author:Donald_Trump">Trump</a>
+      <a href="/wiki/Main_Page">Main</a>
+    '''
+
+    PAGE = '''
+    <div class="mw-content-ltr mw-parser-output">
+    <div class="ws-noexport"><div class="wst-header">Header text that is not part of the speech
+    <div class="ws-noexport" id="ws-data"><span id="ws-title">Sample Address</span>
+    <span id="ws-year">2015</span><span id="ws-author">Barack Obama</span></div></div></div>
+    <p>Mr. Speaker, members of Congress.</p>
+    <p>[Applause] We are strong. [Attendees stand and applaud.] We will grow.</p>
+    <p>Thank you. (Applause.)</p>
+    <h2>Notes</h2><p>A footnote that should not be counted.</p>
+    <div class="licenseContainer"><p>This work is in the public domain.</p></div>
+    </div>'''
+
+    def test_portal_links_are_collected(self):
+        titles = sa.scrape_portal_titles(self.PORTAL)
+        self.assertEqual(titles, [
+            "George Washington's First State of the Union Address",
+            "Barack Obama's Seventh State of the Union Address"])
+
+    def test_page_parser_keeps_only_the_speech(self):
+        year, president, title, text = sa.parse_speech_page(self.PAGE, "Sample")
+        self.assertEqual(year, "2015")
+        self.assertEqual(president, "Barack Obama")
+        self.assertEqual(title, "Sample Address")
+        self.assertIn("Mr. Speaker, members of Congress.", text)
+        for unwanted in ("Header text", "Applause", "Attendees", "footnote",
+                         "public domain"):
+            self.assertNotIn(unwanted, text)
+        self.assertEqual(sa.count_sentences(text), 4)
+
+    def test_index_covers_1790_to_2026(self):
+        index = sa.load_index()
+        self.assertGreaterEqual(len(index), 240)
+        self.assertEqual(index[0]["year"], 1790)
+        self.assertEqual(index[-1]["year"], 2026)
+        for year, president in ((1901, "Theodore Roosevelt"), (1941, "Franklin Delano Roosevelt"),
+                                (2015, "Barack Obama"), (2020, "Donald Trump")):
+            entry = sa.choose_speech(index, year)
+            self.assertEqual(entry["president"], president)
+            self.assertTrue(sa.is_cached(entry), entry["file"])
+
+    def test_year_with_two_speeches_needs_a_president(self):
+        index = sa.load_index()
+        with self.assertRaises(ValueError):
+            sa.choose_speech(index, 1953)
+        entry = sa.choose_speech(index, 1953, "Eisenhower")
+        self.assertEqual(entry["president"], "Dwight D. Eisenhower")
+
+    def test_comparison_report(self):
+        a = sa.read_speech(os.path.join(HERE, "speeches", "1901_theodore_roosevelt.txt"))
+        b = sa.read_speech(os.path.join(HERE, "speeches", "2015_barack_obama.txt"))
+        report = sa.format_comparison("1901 Theodore Roosevelt", "a.txt", a,
+                                      "2015 Barack Obama", "b.txt", b)
+        for heading in ("Summary Statistics Side by Side",
+                        "Word Frequency Distribution Side by Side",
+                        "Most Frequent Words Side by Side",
+                        "Shared and Distinctive Vocabulary",
+                        "Top 10 Longest Words Side by Side"):
+            self.assertIn(heading, report)
+        self.assertIn("19,629", report)
+        self.assertIn("6,519", report)
+
+    def test_command_line_year_and_compare(self):
+        run = lambda *args: subprocess.run(
+            [sys.executable, os.path.join(HERE, "sotu_analyzer.py"), *args],
+            capture_output=True, text=True, cwd=HERE)
+        result = run("--year", "1941")
+        self.assertEqual(result.returncode, 0)
+        self.assertIn("speeches/1941_franklin_delano_roosevelt.txt", result.stdout)
+        result = run("--compare", "1941", "2020")
+        self.assertEqual(result.returncode, 0)
+        self.assertIn("2020 Donald Trump", result.stdout)
+        result = run("--list", "teddy")
+        self.assertEqual(result.returncode, 0)
+        self.assertEqual(result.stdout.count("Theodore Roosevelt"), 8)
+
+
 if __name__ == "__main__":
     unittest.main()
