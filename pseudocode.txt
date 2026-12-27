@@ -2,17 +2,46 @@ State of the Union Speech Analyzer - Pseudocode
 CSC484 Critical Thinking Assignment: State of the Union Speeches
 Thomas Dewing
 
-BEGIN program
-    IF a file name was given on the command line
-        filename = the given file name
-    ELSE
-        filename = "sotu_speech.txt"
-    END IF
+PART 1 - Scrape the archive and cache speeches as text files
 
-    IF the file cannot be opened or contains no words
-        PRINT an error message and STOP
-    END IF
+BEGIN build_index
+    DOWNLOAD the Wikisource portal of State of the Union speeches
+    titles = every linked speech page (skip portal, author, and special pages)
+    FOR each title
+        DOWNLOAD the page through the Wikisource API
+        READ the year and the president from the page data
+        IF the year is missing
+            READ the year from the page title
+        END IF
+        file name = "<year>_<president>.txt" (add _2, _3 if the name is taken)
+        ADD year, president, title, page, and file name to the index
+    END FOR
+    SORT the index by year and SAVE it as speeches/index.json
+END build_index
 
+BEGIN download_speech(entry)
+    IF speeches/<file name> already exists
+        RETURN (use the cached file)
+    END IF
+    DOWNLOAD the speech page
+    REMOVE the page header, video links, footnotes, notes, license text,
+        and stage directions such as [Applause] or (Laughter.)
+    SAVE the speech text to speeches/<file name>
+END download_speech
+
+BEGIN scrape_all
+    IF there is no index
+        build_index
+    END IF
+    FOR each speech in the index
+        download_speech
+    END FOR
+    PRINT how many were downloaded, already cached, and failed
+END scrape_all
+
+PART 2 - Analyze one speech (always read from a text file)
+
+BEGIN analyze(filename)
     text = all of the text read from filename
 
     // Words
@@ -59,16 +88,92 @@ BEGIN program
     SORT the unique words by length (longest first), ties alphabetically
     PRINT table "Top 10 Longest Words":
         rank, word, length, occurrences
-END program
+END analyze
+
+PART 3 - Choose a speech by year
+
+BEGIN choose_speech(year, president)
+    IF there is no index
+        build_index
+    END IF
+    matches = speeches in the index with that year
+        (and that president, if a president was given)
+    IF there are no matches
+        PRINT "no speech found" and STOP
+    ELSE IF there is more than one match (for example 1953 Truman and
+            Eisenhower, or the two Washington speeches of 1790)
+        SHOW the matches and ask for the president (or let the user pick)
+    END IF
+    download_speech(the chosen speech) if it is not cached yet
+    RETURN the chosen speech
+END choose_speech
+
+PART 4 - Compare two speeches side by side
+
+BEGIN compare(speech A, speech B)
+    READ speech A from its text file in speeches/
+    READ speech B from its text file in speeches/
+    COMPUTE the summary statistics and word counts of both speeches
+    lexical richness = unique words / word count x 100
+
+    PRINT table "Summary Statistics Side by Side":
+        for each metric, the value for A, the value for B, and
+        the difference (B - A): word count, unique words, character
+        counts, sentence count, average word length, average sentence
+        length, lexical richness
+
+    PRINT table "Word Frequency Distribution Side by Side":
+        the frequency buckets for A and for B
+
+    PRINT table "Top 15 Most Frequent Words Side by Side":
+        rank, A's word and count, B's word and count
+
+    PRINT table "Shared and Distinctive Vocabulary":
+        words used in both speeches, words only in A, words only in B,
+        the most-used shared content words,
+        words used much more often in A than in B (distinctive to A),
+        words used much more often in B than in A (distinctive to B)
+
+    PRINT table "Top 10 Longest Words Side by Side":
+        rank, A's word and length, B's word and length
+END compare
+
+PART 5 - Command line and interactive menu
+
+BEGIN main
+    IF no arguments and the program is running in a terminal
+        SHOW the menu:
+            1) list all speeches        2) search by president or year
+            3) analyze one speech       4) compare two speeches
+            5) analyze a text file      6) download every speech
+            q) quit
+        REPEAT until the user quits
+    ELSE IF no arguments
+        analyze("sotu_speech.txt")
+    ELSE IF --list [search]
+        PRINT the index as a table, filtered by president or year
+    ELSE IF --year YEAR [--president NAME]
+        analyze the file of choose_speech(YEAR, NAME)
+    ELSE IF --compare YEAR1 YEAR2 [--president NAME1 NAME2]
+        compare choose_speech(YEAR1) and choose_speech(YEAR2)
+    ELSE IF --file FILE or a plain file name
+        analyze(FILE)
+    ELSE IF --download YEAR or --scrape-all
+        download one speech or every speech into speeches/
+    ELSE
+        PRINT the usage instructions
+    END IF
+END main
 
 FUNCTION make_table(headers, rows, alignments)
     FOR each column
-        width = the longest text in that column, including the header
+        width = the longest line of text in that column, including the header
     END FOR
     DRAW the top border, the header row, and a divider
     FOR each row
         DRAW each cell padded to its column width,
             left-aligned or right-aligned as requested
+            (a cell with several lines uses several table lines)
     END FOR
     DRAW the bottom border
     RETURN the table as text
