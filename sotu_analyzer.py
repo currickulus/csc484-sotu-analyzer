@@ -507,7 +507,7 @@ def list_speeches(index, search=None):
                      "speeches/" + entry["file"] if is_cached(entry) else "-"))
     print("State of the Union speeches on Wikisource: %d in the index, %d cached locally"
           % (len(index), sum(1 for e in index if is_cached(e))))
-    print(make_table(["Year", "President", "Title", "Cached file"], rows, "rl ll".replace(" ", "")))
+    print(make_table(["Year", "President", "Title", "Cached file"], rows, "rlll"))
     if search and not rows:
         print("No speeches match '%s'." % search)
 
