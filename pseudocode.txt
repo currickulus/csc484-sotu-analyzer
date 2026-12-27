@@ -1,0 +1,75 @@
+State of the Union Speech Analyzer - Pseudocode
+CSC484 Critical Thinking Assignment: State of the Union Speeches
+Thomas Dewing
+
+BEGIN program
+    IF a file name was given on the command line
+        filename = the given file name
+    ELSE
+        filename = "sotu_speech.txt"
+    END IF
+
+    IF the file cannot be opened or contains no words
+        PRINT an error message and STOP
+    END IF
+
+    text = all of the text read from filename
+
+    // Words
+    words = every run of letters or digits in text, changed to lower case
+        (an apostrophe or hyphen between letters stays inside the word,
+         so "nation's" and "old-age" are each one word)
+    word count = number of words
+    counts = for each unique word, how many times it occurs
+
+    // Characters
+    character count (total) = number of characters in text
+    character count (no whitespace) = number of characters that are not
+        spaces, tabs, or line breaks
+
+    // Sentences
+    FOR each abbreviation such as "U.S.", "Mr.", "Mrs.", "Dr.", "St."
+        hide its periods so they are not mistaken for sentence endings
+    END FOR
+    hide decimal points that sit between two digits
+    sentence count = number of places where one or more of . ! ? ends a
+        sentence (a closing quote may follow), plus 1 if words remain
+        after the last ending
+
+    // Averages
+    average word length = total letters in all words / word count
+    average sentence length = word count / sentence count
+
+    PRINT table "Summary Statistics":
+        word count, unique words, both character counts, sentence count,
+        average word length, average sentence length
+
+    // Word frequency distribution
+    FOR each bucket: 1 time, 2-5, 6-10, 11-25, 26-50, 51+ times
+        count how many unique words occur that many times
+    END FOR
+    PRINT table "Word Frequency Distribution" with the buckets and the
+        total number of unique words
+
+    SORT the unique words by count (highest first), ties alphabetically
+    PRINT table "Top 25 Most Frequent Words":
+        rank, word, count, percent of all words
+
+    // Longest words
+    SORT the unique words by length (longest first), ties alphabetically
+    PRINT table "Top 10 Longest Words":
+        rank, word, length, occurrences
+END program
+
+FUNCTION make_table(headers, rows, alignments)
+    FOR each column
+        width = the longest text in that column, including the header
+    END FOR
+    DRAW the top border, the header row, and a divider
+    FOR each row
+        DRAW each cell padded to its column width,
+            left-aligned or right-aligned as requested
+    END FOR
+    DRAW the bottom border
+    RETURN the table as text
+END FUNCTION
