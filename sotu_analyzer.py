@@ -479,11 +479,12 @@ def choose_speech(index, year, president=None):
         raise ValueError("no State of the Union speech was found for %s%s."
                          % (year, " and president '%s'" % president if president else ""))
     if len(matches) > 1:
-        options = "; ".join("%s, %s (file speeches/%s)"
-                            % (speech_label(e), e["title"], e["file"])
-                            for e in matches)
-        options += ". Add --president NAME, or use --file speeches/FILE"
-        raise ValueError("%d speeches are dated %s: %s." % (len(matches), year, options))
+        lines = ["%d speeches are dated %s:" % (len(matches), year)]
+        for e in matches:
+            lines.append("  %s, %s (file speeches/%s)"
+                         % (speech_label(e), e["title"], e["file"]))
+        lines.append("Add --president NAME to choose one, or use --file speeches/FILE.")
+        raise ValueError("\n".join(lines))
     return matches[0]
 
 
